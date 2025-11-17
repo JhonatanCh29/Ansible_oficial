@@ -1,0 +1,74 @@
+---
+# 📌 Rol 1: Gestión de procesos y servicios
+
+# ✅ 1. Verificar si ciertos servicios están activos
+- name: Verificar estado de servicios esenciales (Fedora/CentOS)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: yes
+  loop:
+    - sshd
+    - crond  # crond en Fedora
+    - systemd-logind
+  ignore_errors: yes
+  when: ansible_facts['os_family'] == "RedHat"
+  tags: servicios
+
+- name: Verificar estado de servicios esenciales (Ubuntu/Mint)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: yes
+  loop:
+    - sshd
+    - cron   # cron en Ubuntu/Mint
+    - systemd-logind
+  ignore_errors: yes
+  when: ansible_facts['os_family'] == "Debian"
+  tags: servicios
+
+# Opcional: crear un directorio de logs en el host remoto si se definió `logs_dir`
+- name: Crear directorio de logs remoto (opcional)
+  become: yes
+  ansible.builtin.file:
+    path: "{{ logs_dir }}"
+    state: directory
+    owner: "{{ admin_user | default('jhonatan') }}"  # Usar admin_user en lugar de env
+    group: "{{ admin_user | default('jhonatan') }}"
+    mode: '0755'
+  when: logs_dir is defined and logs_dir != ''
+
+# Generar archivos temporales en /tmp y traerlos al controlador (método más fiable/portátil)
+- name: Generar archivo temporal de servicios activos
+  become: yes
+  ansible.builtin.shell: "systemctl --type=service --state=running > /tmp/servicios_activos.txt"
+  changed_when: false
+
+- name: Copiar servicios activos al controlador (fetch)
+  fetch:
+    src: /tmp/servicios_activos.txt
+    dest: ./logs/
+    flat: yes
+
+- name: Generar archivo temporal de procesos memoria
+  become: yes
+  ansible.builtin.shell: "ps aux --sort=-%mem | head -n 5 > /tmp/procesos_memoria.txt"
+  changed_when: false
+
+- name: Copiar procesos memoria al controlador
+  fetch:
+    src: /tmp/procesos_memoria.txt
+    dest: ./logs/
+    flat: yes
+
+- name: Generar archivo temporal de procesos CPU
+  become: yes
+  ansible.builtin.shell: "ps aux --sort=-%cpu | head -n 5 > /tmp/procesos_cpu.txt"
+  changed_when: false
+
+- name: Copiar procesos CPU al controlador
+  fetch:
+    src: /tmp/procesos_cpu.txt
+    dest: ./logs/
+    flat: yes

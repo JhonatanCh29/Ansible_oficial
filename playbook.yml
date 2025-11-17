@@ -1,0 +1,12 @@
+---
+- name: 🎯 Implementación completa Ansible Nivel 4 - Laboratorio Académico
+  hosts: lab_academico
+  become: yes
+  gather_facts: yes
+  
+  roles:
+    - almacenamiento_sistemas
+    - procesos_servicios
+    - red_lab  
+    - tareas_automatizadas
+    - usuarios_permisos
